@@ -1,8 +1,9 @@
 # dependencies
 /node_modules
 
-# next.js
+# next.js & serverless
 /.next/
+/.netlify/
 /out/
 
 # local env & sqlite db

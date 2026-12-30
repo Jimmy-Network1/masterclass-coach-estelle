@@ -67,9 +67,9 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // En environnement Serverless (ex: Vercel) où le disque est en lecture seule,
+    // En environnement Serverless (Vercel / Netlify) où le disque est en lecture seule,
     // on encode les images en Data URL stockée directement en base PostgreSQL.
-    if (process.env.VERCEL) {
+    if (process.env.VERCEL || process.env.NETLIFY) {
       if (isVideo && file.size > 4 * 1024 * 1024) {
         return NextResponse.json(
           {
@@ -87,15 +87,24 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
-    await mkdir(uploadDir, { recursive: true });
-    await writeFile(path.join(uploadDir, filename), buffer);
+    try {
+      const uploadDir = path.join(process.cwd(), "public", "uploads");
+      await mkdir(uploadDir, { recursive: true });
+      await writeFile(path.join(uploadDir, filename), buffer);
 
-    return NextResponse.json({
-      url: `/uploads/${filename}`,
-      filename,
-      mediaType: isVideo ? "VIDEO" : "IMAGE",
-    });
+      return NextResponse.json({
+        url: `/uploads/${filename}`,
+        filename,
+        mediaType: isVideo ? "VIDEO" : "IMAGE",
+      });
+    } catch {
+      const base64Url = `data:${file.type};base64,${buffer.toString("base64")}`;
+      return NextResponse.json({
+        url: base64Url,
+        filename,
+        mediaType: isVideo ? "VIDEO" : "IMAGE",
+      });
+    }
   } catch (err) {
     console.error("[POST /api/admin/upload]", err);
     return NextResponse.json(
