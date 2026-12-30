@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ENV } from "@/config/env";
+import { getOrCreatePaymentSettings } from "@/infrastructure/payments/paymentGateway.factory";
 import { computeHmacSha256 } from "@/infrastructure/security/hmac.helper";
 import { WebhookProcessorService } from "@/services/webhookProcessor.service";
 
 export async function POST(req: NextRequest) {
   try {
+    // Sécurité critique : bloque toute simulation si le mode actif n'est pas SANDBOX_MOCK
+    const settings = await getOrCreatePaymentSettings();
+    if (settings.activeProvider !== "SANDBOX_MOCK") {
+      return NextResponse.json(
+        {
+          error:
+            "Accès refusé : le simulateur de paiement est désactivé en production.",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const payload = JSON.stringify({
       providerTxId: body.providerTxId,

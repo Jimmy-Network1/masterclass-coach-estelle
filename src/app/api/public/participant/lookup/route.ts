@@ -1,8 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/infrastructure/db/prismaClient";
+import {
+  checkRateLimit,
+  getClientIp,
+} from "@/infrastructure/security/rateLimit.helper";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = checkRateLimit(`participant_lookup:${ip}`, 10, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Trop de recherches. Veuillez patienter quelques minutes." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const identifier = String(body.identifier || "").trim();
     if (identifier.length < 4) {

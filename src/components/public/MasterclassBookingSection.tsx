@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Copy,
   Loader2,
   Lock,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Ticket,
 } from "lucide-react";
 import { formatMoney } from "@/config/constants";
+import {
+  COUNTRIES_CATALOG,
+  detectCameroonOperator,
+} from "@/config/locations";
 
 export interface PublicTicketTierView {
   id: string;
@@ -59,13 +63,22 @@ export function MasterclassBookingSection({
     "ORANGE_MONEY" | "MTN_MOMO"
   >("ORANGE_MONEY");
   const [buyerFullName, setBuyerFullName] = useState("");
-  const [buyerPhone, setBuyerPhone] = useState("");
+  const [countryCode, setCountryCode] = useState("CM");
+  const [selectedCity, setSelectedCity] = useState("Douala");
+  const [customCity, setCustomCity] = useState("");
+  const [localPhone, setLocalPhone] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
-  const [buyerCity, setBuyerCity] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [waitlistDone, setWaitlistDone] = useState<string | null>(null);
   const [copiedDeposit, setCopiedDeposit] = useState(false);
+
+  const activeCountry =
+    COUNTRIES_CATALOG.find((c) => c.code === countryCode) ||
+    COUNTRIES_CATALOG[0];
+
+  const detectedCmOp =
+    countryCode === "CM" ? detectCameroonOperator(localPhone) : null;
 
   const isSoldOut = status === "SOLD_OUT" || remainingSeats <= 0;
   const selectedTier =
@@ -82,6 +95,36 @@ export function MasterclassBookingSection({
       ? depositNumbers?.orangeMoneyHolder || "Estelle Sidonie Epse NGOM"
       : depositNumbers?.mtnMomoHolder || "Estelle Sidonie Epse NGOM";
 
+  const handleCountryChange = (newCode: string) => {
+    setCountryCode(newCode);
+    const found = COUNTRIES_CATALOG.find((c) => c.code === newCode);
+    if (found) {
+      setSelectedCity(found.cities[0] || "Autre ville");
+      setCustomCity("");
+    }
+  };
+
+  const handlePhoneInput = (raw: string) => {
+    // Filtrage strict : uniquement des chiffres
+    const maxLen = activeCountry.phoneLength || 14;
+    const digitsOnly = raw.replace(/[^\d]/g, "").slice(0, maxLen);
+    setLocalPhone(digitsOnly);
+
+    // Auto-sélection intelligente de l'opérateur au Cameroun
+    if (countryCode === "CM") {
+      const autoOp = detectCameroonOperator(digitsOnly);
+      if (autoOp) {
+        setPreferredOperator(autoOp);
+      }
+    }
+  };
+
+  const handleNameInput = (raw: string) => {
+    // Filtrage strict : lettres, espaces, tirets, apostrophes uniquement
+    const cleaned = raw.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, "");
+    setBuyerFullName(cleaned);
+  };
+
   const handleCopyDeposit = async () => {
     try {
       await navigator.clipboard.writeText(
@@ -94,11 +137,43 @@ export function MasterclassBookingSection({
     }
   };
 
+  const buildFullPhone = () => {
+    if (activeCountry.dialCode === "+") {
+      return `+${localPhone}`;
+    }
+    return `${activeCountry.dialCode}${localPhone}`;
+  };
+
+  const buildCityLabel = () => {
+    const cityPart =
+      selectedCity === "Autre ville" ? customCity.trim() || "Autre" : selectedCity;
+    return `${cityPart}, ${activeCountry.name}`;
+  };
+
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setIsSubmitting(true);
 
+    if (buyerFullName.trim().split(/\s+/).filter(Boolean).length < 2) {
+      setErrorMsg("Veuillez entrer votre Prénom ET votre Nom complet.");
+      return;
+    }
+    if (countryCode === "CM" && !/^6\d{8}$/.test(localPhone)) {
+      setErrorMsg(
+        "Au Cameroun (+237), le numéro Mobile Money doit contenir exactement 9 chiffres et commencer par 6."
+      );
+      return;
+    }
+    if (localPhone.length < 8) {
+      setErrorMsg("Veuillez entrer un numéro de téléphone valide.");
+      return;
+    }
+    if (selectedCity === "Autre ville" && customCity.trim().length < 2) {
+      setErrorMsg("Veuillez préciser le nom de votre ville.");
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       let utm = {};
       try {
@@ -108,6 +183,7 @@ export function MasterclassBookingSection({
         // ignore
       }
 
+      const fullPhone = buildFullPhone();
       const res = await fetch("/api/public/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -115,11 +191,11 @@ export function MasterclassBookingSection({
           masterclassId,
           ticketTierId: selectedTier.id,
           quantity,
-          buyerFullName,
-          buyerPhone,
-          buyerWhatsapp: buyerPhone,
-          buyerEmail,
-          buyerCity,
+          buyerFullName: buyerFullName.trim(),
+          buyerPhone: fullPhone,
+          buyerWhatsapp: fullPhone,
+          buyerEmail: buyerEmail.trim().toLowerCase(),
+          buyerCity: buildCityLabel(),
           preferredOperator,
           ...utm,
         }),
@@ -146,15 +222,16 @@ export function MasterclassBookingSection({
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
+      const fullPhone = buildFullPhone();
       const res = await fetch("/api/public/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           masterclassId,
-          fullName: buyerFullName,
-          phone: buyerPhone,
-          whatsapp: buyerPhone,
-          email: buyerEmail,
+          fullName: buyerFullName.trim(),
+          phone: fullPhone,
+          whatsapp: fullPhone,
+          email: buyerEmail.trim(),
         }),
       });
       const data = await res.json();
@@ -199,17 +276,17 @@ export function MasterclassBookingSection({
               <input
                 type="text"
                 required
-                placeholder="Votre nom complet"
+                placeholder="Votre Prénom et Nom"
                 value={buyerFullName}
-                onChange={(e) => setBuyerFullName(e.target.value)}
+                onChange={(e) => handleNameInput(e.target.value)}
                 className="w-full rounded-xl border border-violet-200 px-4 py-3 text-sm focus:border-violet-500 focus:outline-none"
               />
               <input
                 type="tel"
                 required
-                placeholder="Votre numéro WhatsApp"
-                value={buyerPhone}
-                onChange={(e) => setBuyerPhone(e.target.value)}
+                placeholder="Numéro WhatsApp (chiffres uniquement)"
+                value={localPhone}
+                onChange={(e) => handlePhoneInput(e.target.value)}
                 className="w-full rounded-xl border border-violet-200 px-4 py-3 text-sm focus:border-violet-500 focus:outline-none"
               />
               <button
@@ -247,7 +324,7 @@ export function MasterclassBookingSection({
           </div>
           <div className="flex items-center gap-2 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 px-4 py-2 text-xs font-bold text-white">
             <ShieldCheck className="w-4 h-4 text-emerald-300" />
-            Pass QR + Groupe WhatsApp immédiat
+            Transactions vérifiées & Pass QR signé
           </div>
         </div>
       </div>
@@ -357,7 +434,7 @@ export function MasterclassBookingSection({
           </div>
         </div>
 
-        {/* Colonne Droite : Choix Opérateur avec VRAIS LOGOS + Formulaire */}
+        {/* Colonne Droite : Choix Opérateur + Formulaire Filtré & Menus Déroulants */}
         <div className="lg:col-span-5">
           <form
             onSubmit={handleCheckout}
@@ -367,7 +444,7 @@ export function MasterclassBookingSection({
               Étape 2 • Paiement Mobile Money & Coordonnées
             </h3>
 
-            {/* Sélecteur visuel avec VRAIS logos Orange Money & MTN MoMo */}
+            {/* Sélecteur visuel avec VRAIS logos */}
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -415,7 +492,6 @@ export function MasterclassBookingSection({
                 </button>
               </div>
 
-              {/* Encart Numéro de dépôt + Copier en 1 clic */}
               <div className="rounded-2xl bg-white border border-violet-200 p-3.5 flex items-center justify-between gap-2 shadow-sm">
                 <div className="min-w-0">
                   <p className="text-[10px] font-extrabold uppercase tracking-wider text-violet-600">
@@ -451,17 +527,20 @@ export function MasterclassBookingSection({
               </div>
             </div>
 
+            {/* Nom & Places */}
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Nom & Prénom *
+                  Prénom & Nom *
                 </label>
                 <input
                   type="text"
                   required
+                  minLength={4}
+                  maxLength={80}
                   placeholder="Ex: Marie Nguema"
                   value={buyerFullName}
-                  onChange={(e) => setBuyerFullName(e.target.value)}
+                  onChange={(e) => handleNameInput(e.target.value)}
                   className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
                 />
               </div>
@@ -487,49 +566,123 @@ export function MasterclassBookingSection({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Votre numéro WhatsApp / Mobile Money *
-              </label>
-              <div className="relative">
-                <Smartphone className="w-4 h-4 text-violet-400 absolute left-3.5 top-3" />
-                <input
-                  type="tel"
-                  required
-                  placeholder="Ex: +237 6 88 40 15 01"
-                  value={buyerPhone}
-                  onChange={(e) => setBuyerPhone(e.target.value)}
-                  className="w-full rounded-xl border border-violet-200 bg-white pl-10 pr-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
-                />
-              </div>
-            </div>
-
+            {/* Menus déroulants PAYS & VILLE */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Email *
+                  Pays de résidence *
                 </label>
-                <input
-                  type="email"
-                  required
-                  placeholder="vous@email.com"
-                  value={buyerEmail}
-                  onChange={(e) => setBuyerEmail(e.target.value)}
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
-                />
+                <select
+                  value={countryCode}
+                  onChange={(e) => handleCountryChange(e.target.value)}
+                  className="w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm font-semibold focus:border-violet-600 focus:outline-none"
+                >
+                  {COUNTRIES_CATALOG.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name} ({c.dialCode})
+                    </option>
+                  ))}
+                </select>
               </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Ville / Pays
+                  Ville *
+                </label>
+                <select
+                  value={selectedCity}
+                  onChange={(e) => setSelectedCity(e.target.value)}
+                  className="w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm font-semibold focus:border-violet-600 focus:outline-none"
+                >
+                  {activeCountry.cities.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {selectedCity === "Autre ville" && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Précisez votre ville *
                 </label>
                 <input
                   type="text"
-                  placeholder="Ex: Douala"
-                  value={buyerCity}
-                  onChange={(e) => setBuyerCity(e.target.value)}
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
+                  required
+                  placeholder="Nom de votre ville"
+                  value={customCity}
+                  onChange={(e) =>
+                    setCustomCity(
+                      e.target.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, "")
+                    )
+                  }
+                  className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
                 />
               </div>
+            )}
+
+            {/* Numéro Téléphone filtré strictement par indicatif */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Numéro Mobile Money / WhatsApp *
+              </label>
+              <div className="flex rounded-xl border border-violet-200 bg-white overflow-hidden focus-within:border-violet-600 focus-within:ring-2 focus-within:ring-violet-200 transition">
+                <span className="inline-flex items-center px-3 bg-violet-50 border-r border-violet-200 text-xs font-extrabold text-violet-800 shrink-0">
+                  {activeCountry.dialCode}
+                </span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  required
+                  placeholder={
+                    countryCode === "CM"
+                      ? "699001122 (9 chiffres)"
+                      : "Votre numéro (chiffres uniquement)"
+                  }
+                  value={localPhone}
+                  onChange={(e) => handlePhoneInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-mono focus:outline-none"
+                />
+              </div>
+              {countryCode === "CM" && localPhone.length > 0 && (
+                <p className="mt-1 text-[11px] font-semibold">
+                  {!/^6\d{8}$/.test(localPhone) ? (
+                    <span className="text-slate-500">
+                      Format Cameroun : 9 chiffres commençant par 6 (
+                      {localPhone.length}/9)
+                    </span>
+                  ) : detectedCmOp === "ORANGE_MONEY" ? (
+                    <span className="text-orange-600">
+                      ✓ Numéro Orange Money Cameroun reconnu
+                    </span>
+                  ) : detectedCmOp === "MTN_MOMO" ? (
+                    <span className="text-amber-600">
+                      ✓ Numéro MTN Mobile Money Cameroun reconnu
+                    </span>
+                  ) : (
+                    <span className="text-emerald-600">
+                      ✓ Format mobile Cameroun valide
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+
+            {/* Email */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Adresse Email (réception du Pass QR) *
+              </label>
+              <input
+                type="email"
+                required
+                placeholder="vous@gmail.com"
+                value={buyerEmail}
+                onChange={(e) => setBuyerEmail(e.target.value.trim())}
+                className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
+              />
             </div>
 
             <div className="rounded-2xl bg-white border border-violet-200 p-4 space-y-1.5">
@@ -552,8 +705,9 @@ export function MasterclassBookingSection({
             </div>
 
             {errorMsg && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
-                {errorMsg}
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
               </div>
             )}
 
@@ -565,12 +719,12 @@ export function MasterclassBookingSection({
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Ouverture du paiement...
+                  Ouverture de l&apos;étape de dépôt...
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  Payer {formatMoney(totalAmount, currency)} maintenant
+                  Continuer vers le dépôt ({formatMoney(totalAmount, currency)})
                 </>
               )}
             </button>

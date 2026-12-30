@@ -10,7 +10,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirectPath = searchParams.get("redirect") || "/admin";
 
-  const [email, setEmail] = useState("estellesidonie111@gmail.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +62,8 @@ function LoginForm() {
           <input
             type="email"
             required
+            autoComplete="username"
+            placeholder="votre-email@domaine.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl border border-violet-300 px-4 py-3 text-sm focus:border-violet-600 focus:outline-none"

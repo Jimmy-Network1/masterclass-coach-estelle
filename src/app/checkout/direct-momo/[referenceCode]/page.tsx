@@ -196,10 +196,16 @@ export default function DirectMobileMoneyCheckoutPage() {
             <input
               type="text"
               required
-              placeholder="Ex: MP261230.1045.A12345 ou 699123456"
+              minLength={6}
+              maxLength={40}
+              placeholder="Ex: MP261230.1045.A12345"
               value={smsRef}
-              onChange={(e) => setSmsRef(e.target.value)}
-              className="w-full rounded-xl border border-stone-300 px-4 py-3 text-sm focus:border-amber-600 focus:outline-none"
+              onChange={(e) =>
+                setSmsRef(
+                  e.target.value.replace(/[^A-Za-z0-9._-]/g, "").toUpperCase()
+                )
+              }
+              className="w-full rounded-xl border border-violet-300 px-4 py-3 text-sm font-mono focus:border-violet-600 focus:outline-none"
             />
             {error && <p className="text-xs text-red-600 font-bold">{error}</p>}
             <button

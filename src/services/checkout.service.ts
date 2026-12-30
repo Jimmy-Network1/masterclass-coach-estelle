@@ -204,12 +204,27 @@ export class CheckoutService {
       return { alreadyConfirmed: true, referenceCode: reg.referenceCode };
     }
 
+    const normalizedRef = input.customerSubmittedRef.trim().toUpperCase();
+    const duplicateRef = await prisma.paymentTransaction.findFirst({
+      where: {
+        customerSubmittedRef: normalizedRef,
+        registrationId: { not: reg.id },
+      },
+    });
+    if (duplicateRef) {
+      throw new AppError(
+        "Cette référence de transaction SMS a déjà été utilisée pour une autre inscription.",
+        409,
+        "DUPLICATE_TX_REF"
+      );
+    }
+
     const latestTx = reg.payments[0];
     await prisma.paymentTransaction.update({
       where: { id: latestTx.id },
       data: {
         paymentMethod: input.operatorChosen,
-        customerSubmittedRef: input.customerSubmittedRef.trim(),
+        customerSubmittedRef: normalizedRef,
         status: "AWAITING_VERIFICATION",
       },
     });

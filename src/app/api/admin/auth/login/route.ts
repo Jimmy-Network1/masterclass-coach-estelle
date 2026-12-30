@@ -2,10 +2,27 @@ import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE_NAME } from "@/config/constants";
 import { AppError } from "@/domain/errors";
 import { adminLoginSchema } from "@/domain/validators/auth.schema";
+import {
+  checkRateLimit,
+  getClientIp,
+} from "@/infrastructure/security/rateLimit.helper";
 import { AdminAuthService } from "@/services/adminAuth.service";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = checkRateLimit(`admin_login:${ip}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error: `Trop de tentatives. Réessayez dans ${Math.ceil(
+            rl.retryAfterSec / 60
+          )} minute(s).`,
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = adminLoginSchema.safeParse(body);
     if (!parsed.success) {

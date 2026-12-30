@@ -45,8 +45,8 @@ export default function ConnexionUnifiedPage() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [results, setResults] = useState<ParticipantRegResult[] | null>(null);
 
-  // États Coach / Admin
-  const [email, setEmail] = useState("estellesidonie111@gmail.com");
+  // États Coach / Admin (jamais pré-rempli pour la sécurité)
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -270,6 +270,8 @@ export default function ConnexionUnifiedPage() {
                   <input
                     type="email"
                     required
+                    autoComplete="username"
+                    placeholder="votre-email@domaine.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full rounded-xl border border-violet-300 px-4 py-3 text-sm focus:border-violet-600 focus:outline-none"

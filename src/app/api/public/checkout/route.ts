@@ -1,10 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AppError } from "@/domain/errors";
 import { initiateCheckoutSchema } from "@/domain/validators/checkout.schema";
+import {
+  checkRateLimit,
+  getClientIp,
+} from "@/infrastructure/security/rateLimit.helper";
 import { CheckoutService } from "@/services/checkout.service";
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = checkRateLimit(`checkout:${ip}`, 10, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Trop de demandes de réservation depuis cette connexion. Veuillez patienter quelques minutes.",
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = initiateCheckoutSchema.safeParse(body);
     if (!parsed.success) {
