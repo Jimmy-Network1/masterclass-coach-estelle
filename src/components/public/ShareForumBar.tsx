@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
+import { Check, Copy, Share2 } from "lucide-react";
 
 export function ShareForumBar({
   masterclassId,
@@ -77,53 +77,64 @@ export function ShareForumBar({
   )}`;
 
   return (
-    <div className="bg-white border border-violet-100 rounded-2xl p-4 shadow-sm shadow-violet-100/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-      <div className="flex items-center gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
-          <Share2 className="w-4 h-4" />
+    <div className="bg-white border border-violet-200/80 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+          <Share2 className="w-5 h-5" />
         </div>
         <div>
-          <p className="text-sm font-bold text-slate-800">
+          <p className="text-sm font-extrabold text-slate-900">
             Partager cette Masterclass dans un forum ou à un proche
           </p>
           <p className="text-xs text-slate-500">
-            Lien prêt avec aperçu complet (date, format & tarif)
+            Invite tes amis et collègues à démarrer 2027 avec Coach Estelle
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
         <a
           href={whatsappShareUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-500 hover:bg-teal-600 text-white px-3.5 py-2 text-xs font-bold transition"
+          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 px-4 py-2.5 text-xs font-extrabold transition"
         >
-          <MessageCircle className="w-4 h-4" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/uploads/brands/whatsapp.png"
+            alt="WhatsApp"
+            className="w-4 h-4 rounded object-contain"
+          />
           WhatsApp
         </a>
         <a
           href={facebookShareUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white px-3.5 py-2 text-xs font-bold transition"
+          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-800 px-4 py-2.5 text-xs font-extrabold transition"
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/uploads/brands/facebook.png"
+            alt="Facebook"
+            className="w-4 h-4 rounded-full object-contain"
+          />
           Facebook
         </a>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 px-3.5 py-2 text-xs font-bold transition"
+          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-800 px-4 py-2.5 text-xs font-extrabold transition"
         >
           {copied ? (
             <>
-              <Check className="w-4 h-4 text-teal-600" />
-              Message + Lien copiés !
+              <Check className="w-4 h-4 text-emerald-600" />
+              Copié !
             </>
           ) : (
             <>
               <Copy className="w-4 h-4" />
-              Copier pour un forum
+              Copier le lien
             </>
           )}
         </button>

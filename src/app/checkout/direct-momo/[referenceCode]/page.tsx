@@ -110,28 +110,48 @@ export default function DirectMobileMoneyCheckoutPage() {
         </div>
 
         <div className="p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setOperator("ORANGE_MONEY")}
-              className={`rounded-xl border-2 py-3 text-xs font-extrabold ${
+              className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 py-3 px-2 transition ${
                 operator === "ORANGE_MONEY"
-                  ? "border-orange-500 bg-orange-50 text-orange-900"
-                  : "border-stone-200 text-stone-600"
+                  ? "border-orange-500 bg-orange-50/70 shadow-sm"
+                  : "border-violet-100 bg-white opacity-75"
               }`}
             >
-              Orange Money
+              <span className="bg-black rounded-lg px-2.5 py-1.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/uploads/brands/orange-money.png"
+                  alt="Orange Money"
+                  className="h-5 w-auto object-contain"
+                />
+              </span>
+              <span className="text-[11px] font-extrabold text-slate-800">
+                Orange Money
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setOperator("MTN_MOMO")}
-              className={`rounded-xl border-2 py-3 text-xs font-extrabold ${
+              className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 py-3 px-2 transition ${
                 operator === "MTN_MOMO"
-                  ? "border-yellow-500 bg-yellow-50 text-stone-900"
-                  : "border-stone-200 text-stone-600"
+                  ? "border-yellow-500 bg-yellow-50/70 shadow-sm"
+                  : "border-violet-100 bg-white opacity-75"
               }`}
             >
-              MTN Mobile Money
+              <span className="bg-[#ffcc00] rounded-lg px-2 py-0.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/uploads/brands/mtn-momo.png"
+                  alt="MTN Mobile Money"
+                  className="h-7 w-auto object-contain"
+                />
+              </span>
+              <span className="text-[11px] font-extrabold text-slate-800">
+                MTN Mobile Money
+              </span>
             </button>
           </div>
 

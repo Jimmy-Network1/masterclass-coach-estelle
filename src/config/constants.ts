@@ -1,4 +1,5 @@
 export const ADMIN_COOKIE_NAME = "mc_admin_token";
+export const FACEBOOK_PAGE_URL = "https://www.facebook.com/estellesidoniengo";
 
 export function formatMoney(amount: number, currency: string = "XAF"): string {
   const formattedNumber = new Intl.NumberFormat("fr-FR", {
@@ -24,6 +25,7 @@ export function formatDateFr(dateInput: Date | string): string {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Africa/Douala",
   }).format(d);
 }
 
@@ -33,6 +35,7 @@ export function formatShortDateFr(dateInput: Date | string): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Africa/Douala",
   }).format(d);
 }
 
@@ -41,6 +44,7 @@ export function formatTimeFr(dateInput: Date | string): string {
   return new Intl.DateTimeFormat("fr-FR", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Africa/Douala",
   })
     .format(d)
     .replace(":", "h");
