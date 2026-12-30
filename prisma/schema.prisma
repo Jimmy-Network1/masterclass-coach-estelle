@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model PaymentSettings {
+  id                  String   @id @default("default")
+  activeProvider      String   @default("SANDBOX_MOCK") // SANDBOX_MOCK | FAPSHI | MONEYFUSION | DIRECT_MOMO
+  defaultCurrency     String   @default("XAF")          // XAF | XOF | EUR | USD
+  fapshiApiUser       String?
+  fapshiApiKey        String?
+  fapshiIsLive        Boolean  @default(false)
+  moneyFusionApiUrl   String?
+  orangeMoneyNumber   String?
+  orangeMoneyHolder   String?
+  orangeUssdTemplate  String?
+  mtnMomoNumber       String?
+  mtnMomoHolder       String?
+  mtnUssdTemplate     String?
+  updatedAt           DateTime @updatedAt
+}
+
+model SpeakerProfile {
+  id                   String   @id @default("speaker-main")
+  fullName             String
+  title                String
+  headline             String
+  shortBio             String
+  fullBio              String
+  logoUrl              String?
+  avatarUrl            String
+  coverImageUrl        String?
+  yearsExperience      Int      @default(10)
+  totalStudentsTrained Int      @default(450)
+  totalEditionsCount   Int      @default(12)
+  whatsappNumber       String
+  emailContact         String
+  socialLinksJson      String   @default("{}")
+  highlightsJson       String   @default("[]")
+  updatedAt            DateTime @updatedAt
+}
+
+model Masterclass {
+  id                   String             @id @default(cuid())
+  slug                 String             @unique
+  title                String
+  subtitle             String
+  category             String
+  description          String
+  programJson          String             @default("[]")
+  benefitsJson         String             @default("[]")
+  faqJson              String             @default("[]")
+  status               String             @default("PUBLISHED") // DRAFT | PUBLISHED | SOLD_OUT | COMPLETED | ARCHIVED
+  format               String             @default("IN_PERSON") // IN_PERSON | ONLINE | HYBRID
+  startDate            DateTime
+  endDate              DateTime?
+  timezone             String             @default("Africa/Douala")
+  venueName            String
+  venueAddress         String
+  city                 String
+  country              String
+  googleMapsUrl        String?
+  onlineMeetingUrl     String?
+  meetingPlatform      String?            @default("Google Meet / Zoom")
+  whatsappGroupUrl     String?
+  showWhatsappPublicly Boolean            @default(false)
+  coverImageUrl        String
+  ogImageUrl           String?
+  currency             String             @default("XAF")
+  totalCapacity        Int                @default(50)
+  confirmedSeatsCount  Int                @default(0)
+  isFeatured           Boolean            @default(true)
+  recapSummary         String?
+  attendeesCountActual Int?
+  satisfactionRate     Int?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  ticketTiers          TicketTier[]
+  registrations        Registration[]
+  ticketPasses         TicketPass[]
+  medias               MasterclassMedia[]
+  testimonials         Testimonial[]
+  waitlistEntries      WaitlistEntry[]
+  shareClickLogs       ShareClickLog[]
+
+  @@index([status, startDate])
+}
+
+model TicketTier {
+  id                  String         @id @default(cuid())
+  masterclassId       String
+  name                String
+  description         String
+  priceAmount         Int
+  originalPriceAmount Int?
+  quota               Int?
+  soldCount           Int            @default(0)
+  perksJson           String         @default("[]")
+  saleStartsAt        DateTime?
+  saleEndsAt          DateTime?
+  isActive            Boolean        @default(true)
+  sortOrder           Int            @default(0)
+
+  masterclass         Masterclass    @relation(fields: [masterclassId], references: [id], onDelete: Cascade)
+  registrations       Registration[]
+}
+
+model Registration {
+  id              String               @id @default(cuid())
+  referenceCode   String               @unique
+  masterclassId   String
+  ticketTierId    String
+  buyerFullName   String
+  buyerEmail      String
+  buyerPhone      String
+  buyerWhatsapp   String
+  buyerCity       String?
+  quantity        Int                  @default(1)
+  unitPriceAmount Int
+  totalAmount     Int
+  currency        String               @default("XAF")
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  status          String               @default("PENDING_PAYMENT") // PENDING_PAYMENT | CONFIRMED | CANCELLED | EXPIRED | REFUNDED
+  expiresAt       DateTime
+  confirmedAt     DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  masterclass     Masterclass          @relation(fields: [masterclassId], references: [id], onDelete: Cascade)
+  ticketTier      TicketTier           @relation(fields: [ticketTierId], references: [id])
+  payments        PaymentTransaction[]
+  ticketPasses    TicketPass[]
+
+  @@index([masterclassId, status])
+  @@index([utmSource])
+}
+
+model PaymentTransaction {
+  id                    String       @id @default(cuid())
+  registrationId        String
+  provider              String       // SANDBOX_MOCK | FAPSHI | MONEYFUSION | DIRECT_MOMO
+  providerTxId          String       @unique
+  providerReference     String?
+  checkoutUrl           String?
+  amount                Int
+  currency              String       @default("XAF")
+  paymentMethod         String?      // ORANGE_MONEY | MTN_MOMO | MOBILE_MONEY
+  customerSubmittedRef  String?      // ID transaction SMS soumis par le client en mode DIRECT_MOMO
+  status                String       @default("INITIATED") // INITIATED | PENDING | AWAITING_VERIFICATION | SUCCEEDED | FAILED | REFUNDED
+  rawWebhookPayload     String?
+  webhookSignatureValid Boolean      @default(false)
+  failureReason         String?
+  paidAt                DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  registration          Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+  @@index([status])
+}
+
+model TicketPass {
+  id                 String       @id @default(cuid())
+  ticketNumber       String       @unique
+  registrationId     String
+  masterclassId      String
+  holderFullName     String
+  holderPhone        String
+  qrTokenHash        String       @unique
+  qrPayloadSigned    String
+  status             String       @default("VALID") // VALID | USED | REVOKED
+  checkedInAt        DateTime?
+  checkedInByAdminId String?
+  downloadCount      Int          @default(0)
+  createdAt          DateTime     @default(now())
+
+  registration       Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  masterclass        Masterclass  @relation(fields: [masterclassId], references: [id], onDelete: Cascade)
+
+  @@index([masterclassId, status])
+}
+
+model MasterclassMedia {
+  id            String      @id @default(cuid())
+  masterclassId String
+  type          String      @default("IMAGE") // IMAGE | VIDEO
+  url           String
+  thumbnailUrl  String?
+  caption       String?
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+
+  masterclass   Masterclass @relation(fields: [masterclassId], references: [id], onDelete: Cascade)
+}
+
+model Testimonial {
+  id              String      @id @default(cuid())
+  masterclassId   String?
+  authorName      String
+  authorRole      String
+  authorAvatarUrl String?
+  rating          Int         @default(5)
+  content         String
+  isPublished     Boolean     @default(true)
+  sortOrder       Int         @default(0)
+  createdAt       DateTime    @default(now())
+
+  masterclass     Masterclass? @relation(fields: [masterclassId], references: [id], onDelete: SetNull)
+}
+
+model WaitlistEntry {
+  id            String      @id @default(cuid())
+  masterclassId String
+  fullName      String
+  phone         String
+  whatsapp      String?
+  email         String?
+  utmSource     String?
+  notifiedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  masterclass   Masterclass @relation(fields: [masterclassId], references: [id], onDelete: Cascade)
+}
+
+model ShareClickLog {
+  id                 String      @id @default(cuid())
+  masterclassId      String
+  utmSource          String      @default("direct")
+  utmMedium          String?
+  utmCampaign        String?
+  refererUrl         String?
+  visitorFingerprint String?
+  clickedAt          DateTime    @default(now())
+
+  masterclass        Masterclass @relation(fields: [masterclassId], references: [id], onDelete: Cascade)
+
+  @@index([masterclassId, utmSource])
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  role         String    @default("SUPER_ADMIN") // SUPER_ADMIN | CHECKIN_STAFF
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+}
