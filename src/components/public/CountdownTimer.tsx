@@ -44,30 +44,31 @@ export function CountdownTimer({ targetIsoDate }: { targetIsoDate: string }) {
 
   if (timeLeft.isExpired) {
     return (
-      <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 border border-teal-200 px-4 py-1.5 text-sm font-bold text-teal-700">
-        Direct en cours ou imminent
+      <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-4 py-1.5 text-xs font-bold text-emerald-800">
+        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        Session en cours • Prochaine session demain 10h00–12h00
       </div>
     );
   }
 
   const boxes = [
-    { label: "Jours", value: timeLeft.days },
+    ...(timeLeft.days > 0 ? [{ label: "Jours", value: timeLeft.days }] : []),
     { label: "Heures", value: timeLeft.hours },
     { label: "Min", value: timeLeft.minutes },
     { label: "Sec", value: timeLeft.seconds },
   ];
 
   return (
-    <div className="flex items-center gap-2.5 sm:gap-3">
+    <div className="inline-flex items-center gap-2 sm:gap-2.5">
       {boxes.map((b) => (
         <div
           key={b.label}
-          className="flex flex-col items-center justify-center min-w-[62px] sm:min-w-[72px] rounded-2xl bg-white border border-violet-200/90 px-3 py-2.5 shadow-sm shadow-violet-200/50"
+          className="flex flex-col items-center justify-center min-w-[60px] sm:min-w-[68px] rounded-xl bg-white border border-purple-200 px-3 py-2 shadow-sm"
         >
-          <span className="text-xl sm:text-2xl font-black tabular-nums bg-gradient-to-r from-violet-600 to-fuchsia-500 bg-clip-text text-transparent">
+          <span className="text-xl sm:text-2xl font-black tabular-nums text-[#4c1d95]">
             {String(b.value).padStart(2, "0")}
           </span>
-          <span className="text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-violet-500">
+          <span className="text-[10px] uppercase tracking-wider font-bold text-slate-500">
             {b.label}
           </span>
         </div>

@@ -9,7 +9,6 @@ import {
   Loader2,
   Lock,
   ShieldCheck,
-  Sparkles,
   Ticket,
 } from "lucide-react";
 import { formatMoney } from "@/config/constants";
@@ -17,6 +16,7 @@ import {
   COUNTRIES_CATALOG,
   detectCameroonOperator,
 } from "@/config/locations";
+import { SeatsProgressBar } from "./SeatsProgressBar";
 
 export interface PublicTicketTierView {
   id: string;
@@ -30,12 +30,20 @@ export interface PublicTicketTierView {
   remainingTierSeats: number;
 }
 
+function isRealCameroonPhone(digits: string): boolean {
+  if (!/^6[256789]\d{7}$/.test(digits)) return false;
+  if (/^(\d)\1{8}$/.test(digits) || /^6(\d)\1{7}$/.test(digits)) return false;
+  return true;
+}
+
 export function MasterclassBookingSection({
   masterclassId,
   masterclassTitle,
   currency,
   status,
   remainingSeats,
+  totalCapacity,
+  confirmedSeatsCount,
   ticketTiers,
   depositNumbers,
 }: {
@@ -44,6 +52,8 @@ export function MasterclassBookingSection({
   currency: string;
   status: string;
   remainingSeats: number;
+  totalCapacity: number;
+  confirmedSeatsCount: number;
   ticketTiers: PublicTicketTierView[];
   depositNumbers?: {
     orangeMoneyNumber: string;
@@ -68,9 +78,9 @@ export function MasterclassBookingSection({
   const [customCity, setCustomCity] = useState("");
   const [localPhone, setLocalPhone] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [waitlistDone, setWaitlistDone] = useState<string | null>(null);
   const [copiedDeposit, setCopiedDeposit] = useState(false);
 
   const activeCountry =
@@ -79,6 +89,42 @@ export function MasterclassBookingSection({
 
   const detectedCmOp =
     countryCode === "CM" ? detectCameroonOperator(localPhone) : null;
+
+  // Contrôles stricts en direct par champ
+  const nameWords = buyerFullName
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length >= 2);
+  const isNameValid = nameWords.length >= 2;
+  const nameError =
+    touched.name && !isNameValid
+      ? "Entrez votre Prénom et votre Nom (ex: Marie Nguema)."
+      : null;
+
+  const isPhoneValid =
+    countryCode === "CM"
+      ? isRealCameroonPhone(localPhone)
+      : localPhone.length >= 8 && !/^(\d)\1{7,}$/.test(localPhone);
+  const phoneError =
+    touched.phone && !isPhoneValid
+      ? countryCode === "CM"
+        ? "Numéro invalide : 9 chiffres réels commençant par 65, 67, 68 ou 69."
+        : "Entrez un numéro valide (minimum 8 chiffres)."
+      : null;
+
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(
+    buyerEmail.trim()
+  );
+  const emailError =
+    touched.email && !isEmailValid
+      ? "Adresse email invalide (ex: nom@gmail.com)."
+      : null;
+
+  const isCityValid =
+    selectedCity !== "Autre ville" || customCity.trim().length >= 2;
+
+  const isFormValid =
+    isNameValid && isPhoneValid && isEmailValid && isCityValid;
 
   const isSoldOut = status === "SOLD_OUT" || remainingSeats <= 0;
   const selectedTier =
@@ -97,6 +143,7 @@ export function MasterclassBookingSection({
 
   const handleCountryChange = (newCode: string) => {
     setCountryCode(newCode);
+    setLocalPhone("");
     const found = COUNTRIES_CATALOG.find((c) => c.code === newCode);
     if (found) {
       setSelectedCity(found.cities[0] || "Autre ville");
@@ -105,24 +152,17 @@ export function MasterclassBookingSection({
   };
 
   const handlePhoneInput = (raw: string) => {
-    // Filtrage strict : uniquement des chiffres
     const maxLen = activeCountry.phoneLength || 14;
     const digitsOnly = raw.replace(/[^\d]/g, "").slice(0, maxLen);
     setLocalPhone(digitsOnly);
-
-    // Auto-sélection intelligente de l'opérateur au Cameroun
     if (countryCode === "CM") {
       const autoOp = detectCameroonOperator(digitsOnly);
-      if (autoOp) {
-        setPreferredOperator(autoOp);
-      }
+      if (autoOp) setPreferredOperator(autoOp);
     }
   };
 
   const handleNameInput = (raw: string) => {
-    // Filtrage strict : lettres, espaces, tirets, apostrophes uniquement
-    const cleaned = raw.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, "");
-    setBuyerFullName(cleaned);
+    setBuyerFullName(raw.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, ""));
   };
 
   const handleCopyDeposit = async () => {
@@ -137,39 +177,13 @@ export function MasterclassBookingSection({
     }
   };
 
-  const buildFullPhone = () => {
-    if (activeCountry.dialCode === "+") {
-      return `+${localPhone}`;
-    }
-    return `${activeCountry.dialCode}${localPhone}`;
-  };
-
-  const buildCityLabel = () => {
-    const cityPart =
-      selectedCity === "Autre ville" ? customCity.trim() || "Autre" : selectedCity;
-    return `${cityPart}, ${activeCountry.name}`;
-  };
-
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTouched({ name: true, phone: true, email: true, city: true });
     setErrorMsg(null);
 
-    if (buyerFullName.trim().split(/\s+/).filter(Boolean).length < 2) {
-      setErrorMsg("Veuillez entrer votre Prénom ET votre Nom complet.");
-      return;
-    }
-    if (countryCode === "CM" && !/^6\d{8}$/.test(localPhone)) {
-      setErrorMsg(
-        "Au Cameroun (+237), le numéro Mobile Money doit contenir exactement 9 chiffres et commencer par 6."
-      );
-      return;
-    }
-    if (localPhone.length < 8) {
-      setErrorMsg("Veuillez entrer un numéro de téléphone valide.");
-      return;
-    }
-    if (selectedCity === "Autre ville" && customCity.trim().length < 2) {
-      setErrorMsg("Veuillez préciser le nom de votre ville.");
+    if (!isFormValid) {
+      setErrorMsg("Veuillez corriger les champs signalés en rouge ci-dessus.");
       return;
     }
 
@@ -183,7 +197,14 @@ export function MasterclassBookingSection({
         // ignore
       }
 
-      const fullPhone = buildFullPhone();
+      const fullPhone =
+        activeCountry.dialCode === "+"
+          ? `+${localPhone}`
+          : `${activeCountry.dialCode}${localPhone}`;
+      const cityLabel = `${
+        selectedCity === "Autre ville" ? customCity.trim() : selectedCity
+      }, ${activeCountry.name}`;
+
       const res = await fetch("/api/public/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -195,7 +216,7 @@ export function MasterclassBookingSection({
           buyerPhone: fullPhone,
           buyerWhatsapp: fullPhone,
           buyerEmail: buyerEmail.trim().toLowerCase(),
-          buyerCity: buildCityLabel(),
+          buyerCity: cityLabel,
           preferredOperator,
           ...utm,
         }),
@@ -212,37 +233,7 @@ export function MasterclassBookingSection({
         window.location.href = data.checkoutUrl;
       }
     } catch {
-      setErrorMsg("Erreur réseau. Vérifiez votre connexion et réessayez.");
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleWaitlistSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setIsSubmitting(true);
-    try {
-      const fullPhone = buildFullPhone();
-      const res = await fetch("/api/public/waitlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          masterclassId,
-          fullName: buyerFullName.trim(),
-          phone: fullPhone,
-          whatsapp: fullPhone,
-          email: buyerEmail.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || "Erreur lors de l'inscription.");
-      } else {
-        setWaitlistDone(data.message);
-      }
-    } catch {
-      setErrorMsg("Erreur réseau.");
-    } finally {
+      setErrorMsg("Erreur réseau. Vérifiez votre connexion.");
       setIsSubmitting(false);
     }
   };
@@ -251,56 +242,15 @@ export function MasterclassBookingSection({
     return (
       <section
         id="reserver"
-        className="scroll-mt-24 bg-white rounded-3xl border-2 border-violet-200 p-6 sm:p-10 shadow-lg shadow-violet-100"
+        className="scroll-mt-20 bg-white rounded-2xl border border-purple-200 p-8 text-center shadow-sm"
       >
-        <div className="max-w-xl mx-auto text-center">
-          <span className="inline-block rounded-full bg-rose-100 text-rose-700 px-4 py-1 text-xs font-extrabold uppercase tracking-wider mb-3">
-            Session Complète
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
-            Toutes les places ont été réservées !
-          </h2>
-          <p className="text-slate-600 text-sm mb-6">
-            Inscrivez-vous sur la liste prioritaire pour être alerté(e) en
-            premier dès l&apos;ouverture de la prochaine session.
-          </p>
-          {waitlistDone ? (
-            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 text-emerald-800 font-semibold text-sm">
-              {waitlistDone}
-            </div>
-          ) : (
-            <form
-              onSubmit={handleWaitlistSubmit}
-              className="space-y-3 text-left"
-            >
-              <input
-                type="text"
-                required
-                placeholder="Votre Prénom et Nom"
-                value={buyerFullName}
-                onChange={(e) => handleNameInput(e.target.value)}
-                className="w-full rounded-xl border border-violet-200 px-4 py-3 text-sm focus:border-violet-500 focus:outline-none"
-              />
-              <input
-                type="tel"
-                required
-                placeholder="Numéro WhatsApp (chiffres uniquement)"
-                value={localPhone}
-                onChange={(e) => handlePhoneInput(e.target.value)}
-                className="w-full rounded-xl border border-violet-200 px-4 py-3 text-sm focus:border-violet-500 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white font-extrabold py-3.5 text-sm shadow-md"
-              >
-                {isSubmitting
-                  ? "Inscription..."
-                  : "Rejoindre la liste d'attente prioritaire"}
-              </button>
-            </form>
-          )}
-        </div>
+        <h2 className="text-xl font-extrabold text-slate-900">
+          Cette session affiche complet !
+        </h2>
+        <p className="text-sm text-slate-600 mt-1">
+          Rejoignez le groupe WhatsApp ci-dessous pour être informé(e) de la
+          prochaine ouverture.
+        </p>
       </section>
     );
   }
@@ -308,46 +258,35 @@ export function MasterclassBookingSection({
   return (
     <section
       id="reserver"
-      className="scroll-mt-24 bg-white rounded-3xl border border-violet-200 shadow-2xl shadow-violet-200/50 overflow-hidden"
+      className="scroll-mt-20 bg-white rounded-3xl border border-purple-200 shadow-lg overflow-hidden"
     >
-      {/* En-tête Tunnel de Paiement */}
-      <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-500 text-white px-6 py-6 sm:px-10 sm:py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-fuchsia-100 text-xs font-extrabold uppercase tracking-wider mb-1">
-              <Ticket className="w-4 h-4" />
-              Inscription Rapide & Sécurisée
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold">
-              Réservez votre place pour le 1er Janvier 2027
-            </h2>
-          </div>
-          <div className="flex items-center gap-2 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 px-4 py-2 text-xs font-bold text-white">
-            <ShieldCheck className="w-4 h-4 text-emerald-300" />
-            Transactions vérifiées & Pass QR signé
-          </div>
+      {/* En-tête sobre Violet Profond */}
+      <div className="bg-[#4c1d95] text-white px-5 py-5 sm:px-8 sm:py-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-purple-200 text-[11px] font-bold uppercase tracking-wider">
+            <Ticket className="w-3.5 h-3.5" /> Inscription & Paiement Officiel
+          </span>
+          <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">
+            Validez votre place par Orange Money ou MTN MoMo
+          </h2>
+        </div>
+        <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-semibold text-purple-100">
+          <ShieldCheck className="w-4 h-4 text-emerald-300" />
+          Pass QR + Groupe WhatsApp
         </div>
       </div>
 
-      <div className="p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Colonne Gauche : Sélection du Pass */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-violet-600">
-              Étape 1 • Choisissez votre formule
-            </h3>
-            <span className="text-xs font-semibold text-slate-400">
-              Tarif spécial Nouvel An
-            </span>
-          </div>
+      <div className="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-7">
+        {/* ÉTAPE 1 : FORMULES + JAUGE */}
+        <div className="lg:col-span-6 space-y-4 min-w-0">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#5b21b6]">
+            1. Choisissez votre Pass
+          </h3>
 
-          <div className="space-y-4">
-            {ticketTiers.map((tier, index) => {
+          <div className="space-y-3">
+            {ticketTiers.map((tier) => {
               const isSelected = tier.id === selectedTier?.id;
               const tierSoldOut = tier.remainingTierSeats <= 0;
-              const isVip =
-                tier.name.toLowerCase().includes("vip") ||
-                (index === ticketTiers.length - 1 && ticketTiers.length > 1);
 
               return (
                 <div
@@ -355,74 +294,61 @@ export function MasterclassBookingSection({
                   onClick={() => {
                     if (!tierSoldOut) {
                       setSelectedTierId(tier.id);
-                      if (quantity > tier.remainingTierSeats) {
-                        setQuantity(1);
-                      }
+                      if (quantity > tier.remainingTierSeats) setQuantity(1);
                     }
                   }}
-                  className={`relative rounded-2xl border-2 p-5 transition-all duration-200 cursor-pointer ${
+                  className={`rounded-2xl border-2 p-4 sm:p-5 transition cursor-pointer ${
                     tierSoldOut
                       ? "opacity-50 cursor-not-allowed border-slate-200 bg-slate-50"
                       : isSelected
-                      ? "border-violet-600 bg-violet-50/50 shadow-lg shadow-violet-200/50 -translate-y-0.5"
-                      : "border-violet-100 hover:border-violet-300 bg-white"
+                      ? "border-[#5b21b6] bg-[#f5f3fa]"
+                      : "border-purple-100 hover:border-purple-300 bg-white"
                   }`}
                 >
-                  {isVip && (
-                    <span className="absolute -top-3 right-4 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white px-3 py-0.5 text-[11px] font-extrabold uppercase shadow">
-                      <Sparkles className="w-3 h-3" /> Recommandé VIP
-                    </span>
-                  )}
-
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                    <div className="flex items-start gap-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
                       <div
-                        className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
+                        className={`mt-1 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                           isSelected
-                            ? "border-violet-600 bg-violet-600"
-                            : "border-violet-300"
+                            ? "border-[#5b21b6] bg-[#5b21b6]"
+                            : "border-purple-300"
                         }`}
                       >
                         {isSelected && (
-                          <div className="w-2 h-2 rounded-full bg-white" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-white" />
                         )}
                       </div>
-                      <div>
-                        <h4 className="text-lg font-extrabold text-slate-900">
+                      <div className="min-w-0">
+                        <h4 className="text-base font-extrabold text-slate-900">
                           {tier.name}
                         </h4>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-500 mt-0.5">
                           {tier.description}
                         </p>
                       </div>
                     </div>
 
-                    <div className="text-left sm:text-right pl-8 sm:pl-0">
+                    <div className="text-right shrink-0">
                       {tier.originalPriceAmount &&
                         tier.originalPriceAmount > tier.priceAmount && (
-                          <span className="block text-xs line-through text-slate-400 font-semibold">
+                          <span className="block text-[11px] line-through text-slate-400">
                             {formatMoney(tier.originalPriceAmount, currency)}
                           </span>
                         )}
-                      <span className="text-2xl font-black bg-gradient-to-r from-violet-700 to-fuchsia-600 bg-clip-text text-transparent">
+                      <span className="text-lg sm:text-xl font-black text-[#4c1d95]">
                         {formatMoney(tier.priceAmount, currency)}
-                      </span>
-                      <span className="block text-[11px] font-bold text-violet-600">
-                        {tierSoldOut
-                          ? "Épuisé"
-                          : `${tier.remainingTierSeats} places disponibles`}
                       </span>
                     </div>
                   </div>
 
                   {tier.perks.length > 0 && (
-                    <ul className="pl-8 grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-3 border-t border-violet-100">
+                    <ul className="mt-3 pt-3 border-t border-purple-100 space-y-1.5 pl-6">
                       {tier.perks.map((perk) => (
                         <li
                           key={perk}
-                          className="flex items-start gap-1.5 text-xs text-slate-600 font-medium"
+                          className="flex items-start gap-1.5 text-xs text-slate-600"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-violet-600 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#5b21b6] shrink-0 mt-0.5" />
                           <span>{perk}</span>
                         </li>
                       ))}
@@ -432,118 +358,135 @@ export function MasterclassBookingSection({
               );
             })}
           </div>
+
+          <SeatsProgressBar
+            totalCapacity={totalCapacity}
+            confirmedSeatsCount={confirmedSeatsCount}
+          />
         </div>
 
-        {/* Colonne Droite : Choix Opérateur + Formulaire Filtré & Menus Déroulants */}
-        <div className="lg:col-span-5">
+        {/* ÉTAPE 2 : DÉPÔT ORANGE / MTN & FORMULAIRE STRICTEMENT CONTRÔLÉ */}
+        <div className="lg:col-span-6 min-w-0">
           <form
             onSubmit={handleCheckout}
-            className="rounded-3xl bg-violet-50/50 border border-violet-200/80 p-5 sm:p-6 space-y-4"
+            noValidate
+            className="rounded-2xl bg-[#f7f6fb] border border-purple-200/80 p-5 space-y-4"
           >
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-violet-700">
-              Étape 2 • Paiement Mobile Money & Coordonnées
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#5b21b6]">
+              2. Moyen de paiement & Coordonnées
             </h3>
 
-            {/* Sélecteur visuel avec VRAIS logos */}
-            <div className="space-y-2.5">
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPreferredOperator("ORANGE_MONEY")}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-3 transition-all duration-200 ${
-                    preferredOperator === "ORANGE_MONEY"
-                      ? "border-orange-500 bg-white shadow-md shadow-orange-200/60 scale-[1.02]"
-                      : "border-violet-100 bg-white/70 hover:border-violet-300 opacity-80"
-                  }`}
-                >
-                  <div className="bg-black rounded-lg px-2.5 py-1.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/uploads/brands/orange-money.png"
-                      alt="Orange Money"
-                      className="h-5 w-auto object-contain"
-                    />
-                  </div>
-                  <span className="text-[11px] font-extrabold text-slate-800">
-                    Orange Money
-                  </span>
-                </button>
+            {/* Choix Orange Money / MTN MoMo avec vrais logos */}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setPreferredOperator("ORANGE_MONEY")}
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 p-2.5 transition ${
+                  preferredOperator === "ORANGE_MONEY"
+                    ? "border-orange-500 bg-white shadow-sm"
+                    : "border-purple-100 bg-white/70 opacity-75"
+                }`}
+              >
+                <span className="bg-black rounded-md px-2 py-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/uploads/brands/orange-money.png"
+                    alt="Orange Money"
+                    className="h-4 w-auto object-contain"
+                  />
+                </span>
+                <span className="text-[11px] font-bold text-slate-800">
+                  Orange Money
+                </span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setPreferredOperator("MTN_MOMO")}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 p-3 transition-all duration-200 ${
-                    preferredOperator === "MTN_MOMO"
-                      ? "border-yellow-500 bg-white shadow-md shadow-yellow-200/70 scale-[1.02]"
-                      : "border-violet-100 bg-white/70 hover:border-violet-300 opacity-80"
-                  }`}
-                >
-                  <div className="bg-[#ffcc00] rounded-lg px-2 py-0.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/uploads/brands/mtn-momo.png"
-                      alt="MTN Mobile Money"
-                      className="h-7 w-auto object-contain"
-                    />
-                  </div>
-                  <span className="text-[11px] font-extrabold text-slate-800">
-                    MTN Mobile Money
-                  </span>
-                </button>
-              </div>
-
-              <div className="rounded-2xl bg-white border border-violet-200 p-3.5 flex items-center justify-between gap-2 shadow-sm">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-violet-600">
-                    Numéro de dépôt{" "}
-                    {preferredOperator === "ORANGE_MONEY"
-                      ? "Orange Money"
-                      : "MTN MoMo"}
-                  </p>
-                  <p className="font-mono text-sm font-black text-slate-900">
-                    {activeDepositNumber}
-                  </p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    Nom : <strong>{activeDepositHolder}</strong>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyDeposit}
-                  className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-800 px-3 py-2 text-xs font-extrabold transition"
-                >
-                  {copiedDeposit ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      Copié
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      Copier
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setPreferredOperator("MTN_MOMO")}
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 p-2.5 transition ${
+                  preferredOperator === "MTN_MOMO"
+                    ? "border-yellow-500 bg-white shadow-sm"
+                    : "border-purple-100 bg-white/70 opacity-75"
+                }`}
+              >
+                <span className="bg-[#ffcc00] rounded-md px-1.5 py-0.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/uploads/brands/mtn-momo.png"
+                    alt="MTN Mobile Money"
+                    className="h-6 w-auto object-contain"
+                  />
+                </span>
+                <span className="text-[11px] font-bold text-slate-800">
+                  MTN Mobile Money
+                </span>
+              </button>
             </div>
 
-            {/* Nom & Places */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* Numéro de dépôt unique + Copier 1-clic */}
+            <div className="rounded-xl bg-white border border-purple-200 p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase text-[#5b21b6]">
+                  Numéro de dépôt{" "}
+                  {preferredOperator === "ORANGE_MONEY"
+                    ? "Orange Money"
+                    : "MTN MoMo"}
+                </p>
+                <p className="font-mono text-sm font-black text-slate-900">
+                  {activeDepositNumber}
+                </p>
+                <p className="text-[11px] text-slate-500 truncate">
+                  Titulaire : <strong>{activeDepositHolder}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyDeposit}
+                className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-[#4c1d95] px-3 py-2 text-xs font-bold transition"
+              >
+                {copiedDeposit ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    Copié
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    Copier
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Prénom & Nom + Nombre de places */}
+            <div className="grid grid-cols-3 gap-2.5">
               <div className="col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Prénom & Nom *
+                <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+                  <span>Prénom & Nom *</span>
+                  {isNameValid && (
+                    <span className="text-emerald-600 text-[11px]">✓ Valide</span>
+                  )}
                 </label>
                 <input
                   type="text"
                   required
-                  minLength={4}
-                  maxLength={80}
                   placeholder="Ex: Marie Nguema"
                   value={buyerFullName}
                   onChange={(e) => handleNameInput(e.target.value)}
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
+                  onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base sm:text-sm focus:outline-none ${
+                    nameError
+                      ? "border-rose-400 focus:border-rose-500"
+                      : "border-purple-200 focus:border-[#5b21b6]"
+                  }`}
                 />
+                {nameError && (
+                  <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                    {nameError}
+                  </p>
+                )}
               </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Places
@@ -551,7 +494,7 @@ export function MasterclassBookingSection({
                 <select
                   value={quantity}
                   onChange={(e) => setQuantity(Number(e.target.value))}
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm font-bold focus:border-violet-600 focus:outline-none"
+                  className="w-full rounded-xl border border-purple-200 bg-white px-2.5 py-2.5 text-base sm:text-sm font-bold focus:border-[#5b21b6] focus:outline-none"
                 >
                   {[1, 2, 3, 4, 5]
                     .filter(
@@ -567,15 +510,15 @@ export function MasterclassBookingSection({
             </div>
 
             {/* Menus déroulants PAYS & VILLE */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Pays de résidence *
+                  Pays *
                 </label>
                 <select
                   value={countryCode}
                   onChange={(e) => handleCountryChange(e.target.value)}
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm font-semibold focus:border-violet-600 focus:outline-none"
+                  className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2.5 text-base sm:text-sm font-medium focus:border-[#5b21b6] focus:outline-none"
                 >
                   {COUNTRIES_CATALOG.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -592,7 +535,7 @@ export function MasterclassBookingSection({
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-sm font-semibold focus:border-violet-600 focus:outline-none"
+                  className="w-full rounded-xl border border-purple-200 bg-white px-3 py-2.5 text-base sm:text-sm font-medium focus:border-[#5b21b6] focus:outline-none"
                 >
                   {activeCountry.cities.map((city) => (
                     <option key={city} value={city}>
@@ -618,18 +561,34 @@ export function MasterclassBookingSection({
                       e.target.value.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s'-]/g, "")
                     )
                   }
-                  className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:outline-none"
+                  className="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 text-base sm:text-sm focus:border-[#5b21b6] focus:outline-none"
                 />
               </div>
             )}
 
-            {/* Numéro Téléphone filtré strictement par indicatif */}
+            {/* Numéro Mobile Money strict */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Numéro Mobile Money / WhatsApp *
+              <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+                <span>Numéro Mobile Money / WhatsApp *</span>
+                {isPhoneValid && (
+                  <span className="text-emerald-600 text-[11px]">
+                    ✓{" "}
+                    {detectedCmOp === "ORANGE_MONEY"
+                      ? "Orange Money"
+                      : detectedCmOp === "MTN_MOMO"
+                      ? "MTN MoMo"
+                      : "Valide"}
+                  </span>
+                )}
               </label>
-              <div className="flex rounded-xl border border-violet-200 bg-white overflow-hidden focus-within:border-violet-600 focus-within:ring-2 focus-within:ring-violet-200 transition">
-                <span className="inline-flex items-center px-3 bg-violet-50 border-r border-violet-200 text-xs font-extrabold text-violet-800 shrink-0">
+              <div
+                className={`flex rounded-xl border bg-white overflow-hidden ${
+                  phoneError
+                    ? "border-rose-400"
+                    : "border-purple-200 focus-within:border-[#5b21b6]"
+                }`}
+              >
+                <span className="inline-flex items-center px-3 bg-purple-50 border-r border-purple-200 text-xs font-extrabold text-[#4c1d95] shrink-0">
                   {activeCountry.dialCode}
                 </span>
                 <input
@@ -639,69 +598,64 @@ export function MasterclassBookingSection({
                   placeholder={
                     countryCode === "CM"
                       ? "699001122 (9 chiffres)"
-                      : "Votre numéro (chiffres uniquement)"
+                      : "Chiffres uniquement"
                   }
                   value={localPhone}
                   onChange={(e) => handlePhoneInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono focus:outline-none"
+                  onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm font-mono focus:outline-none"
                 />
               </div>
-              {countryCode === "CM" && localPhone.length > 0 && (
-                <p className="mt-1 text-[11px] font-semibold">
-                  {!/^6\d{8}$/.test(localPhone) ? (
-                    <span className="text-slate-500">
-                      Format Cameroun : 9 chiffres commençant par 6 (
-                      {localPhone.length}/9)
-                    </span>
-                  ) : detectedCmOp === "ORANGE_MONEY" ? (
-                    <span className="text-orange-600">
-                      ✓ Numéro Orange Money Cameroun reconnu
-                    </span>
-                  ) : detectedCmOp === "MTN_MOMO" ? (
-                    <span className="text-amber-600">
-                      ✓ Numéro MTN Mobile Money Cameroun reconnu
-                    </span>
-                  ) : (
-                    <span className="text-emerald-600">
-                      ✓ Format mobile Cameroun valide
-                    </span>
-                  )}
+              {phoneError && (
+                <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                  {phoneError}
                 </p>
               )}
             </div>
 
-            {/* Email */}
+            {/* Email strict */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Adresse Email (réception du Pass QR) *
+              <label className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1">
+                <span>Adresse Email *</span>
+                {isEmailValid && (
+                  <span className="text-emerald-600 text-[11px]">✓ Valide</span>
+                )}
               </label>
               <input
                 type="email"
                 required
                 placeholder="vous@gmail.com"
                 value={buyerEmail}
-                onChange={(e) => setBuyerEmail(e.target.value.trim())}
-                className="w-full rounded-xl border border-violet-200 bg-white px-3.5 py-2.5 text-sm focus:border-violet-600 focus:ring-2 focus:ring-violet-200 focus:outline-none transition"
+                onChange={(e) =>
+                  setBuyerEmail(e.target.value.replace(/\s+/g, ""))
+                }
+                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-base sm:text-sm focus:outline-none ${
+                  emailError
+                    ? "border-rose-400 focus:border-rose-500"
+                    : "border-purple-200 focus:border-[#5b21b6]"
+                }`}
               />
+              {emailError && (
+                <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                  {emailError}
+                </p>
+              )}
             </div>
 
-            <div className="rounded-2xl bg-white border border-violet-200 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>
-                  {selectedTier?.name} × {quantity}
+            {/* Total */}
+            <div className="rounded-xl bg-white border border-purple-200 px-4 py-3 flex items-center justify-between">
+              <div className="text-xs text-slate-600">
+                <span className="font-bold text-slate-800 block">
+                  Total à régler ({quantity} place{quantity > 1 ? "s" : ""})
                 </span>
-                <span className="truncate max-w-[140px]">
-                  {masterclassTitle}
-                </span>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t border-violet-100">
-                <span className="text-sm font-bold text-slate-800">
-                  Total à débourser
-                </span>
-                <span className="text-xl font-black text-violet-700">
-                  {formatMoney(totalAmount, currency)}
+                <span className="truncate block max-w-[160px]">
+                  {selectedTier?.name}
                 </span>
               </div>
+              <span className="text-xl font-black text-[#4c1d95]">
+                {formatMoney(totalAmount, currency)}
+              </span>
             </div>
 
             {errorMsg && (
@@ -714,17 +668,17 @@ export function MasterclassBookingSection({
             <button
               type="submit"
               disabled={isSubmitting || !selectedTier}
-              className="btn-shimmer w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-500 hover:from-violet-700 hover:to-fuchsia-600 disabled:opacity-60 text-white font-extrabold py-4 px-5 text-base shadow-xl shadow-violet-500/30 hover:-translate-y-0.5 active:translate-y-0 transition-all ring-1 ring-white/25"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#5b21b6] hover:bg-[#4c1d95] disabled:opacity-60 text-white font-extrabold py-4 px-5 text-sm sm:text-base shadow-md transition"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Ouverture de l&apos;étape de dépôt...
+                  Redirection vers l&apos;étape de dépôt...
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  Continuer vers le dépôt ({formatMoney(totalAmount, currency)})
+                  Confirmer & déposer {formatMoney(totalAmount, currency)}
                 </>
               )}
             </button>

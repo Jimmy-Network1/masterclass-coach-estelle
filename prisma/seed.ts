@@ -135,8 +135,8 @@ async function main() {
         "Cette Masterclass 100 % en ligne (accessible depuis votre téléphone ou ordinateur sur Google Meet / Zoom, où que vous résidiez) vous guide pas-à-pas à travers les protocoles puissants de la Programmation Neuro-Linguistique (PNL). Dès validation de votre dépôt Orange Money ou MTN Mobile Money, vous intégrez le Groupe WhatsApp Officiel des participants où le lien de connexion direct et vos supports d'exercices vous sont remis.",
       status: "PUBLISHED",
       format: "ONLINE",
-      startDate: new Date("2027-01-01T16:00:00+01:00"),
-      endDate: new Date("2027-01-01T19:30:00+01:00"),
+      startDate: new Date("2027-01-01T20:00:00+01:00"),
+      endDate: new Date("2027-01-01T22:00:00+01:00"),
       venueName: "100% En Ligne — En Direct sur Google Meet / Zoom",
       venueAddress:
         "Accessible sur smartphone ou ordinateur • Lien envoyé dans le Groupe WhatsApp Officiel après inscription",

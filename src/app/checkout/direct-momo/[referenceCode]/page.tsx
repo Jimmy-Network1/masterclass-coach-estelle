@@ -98,10 +98,10 @@ export default function DirectMobileMoneyCheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf8ff] flex items-center justify-center p-4">
-      <div className="max-w-lg w-full bg-white rounded-3xl border border-violet-200 shadow-xl shadow-violet-100 overflow-hidden">
-        <div className="bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-500 text-white p-6">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-fuchsia-100">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#f7f6fb] flex items-center justify-center p-4">
+      <div className="max-w-lg w-full bg-white rounded-3xl border border-purple-200 shadow-xl overflow-hidden">
+        <div className="bg-[#4c1d95] text-white p-6">
+          <span className="text-xs font-bold uppercase tracking-wider text-purple-200">
             Dépôt Direct Mobile Money • Réf {params.referenceCode}
           </span>
           <h1 className="text-xl font-extrabold mt-1">
@@ -211,7 +211,7 @@ export default function DirectMobileMoneyCheckoutPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-500 hover:from-violet-700 hover:to-fuchsia-600 text-white font-extrabold py-3.5 text-sm transition"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#5b21b6] hover:bg-[#4c1d95] text-white font-extrabold py-3.5 text-sm transition"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

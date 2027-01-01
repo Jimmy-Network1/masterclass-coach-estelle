@@ -2,6 +2,13 @@ import { z } from "zod";
 
 const nameRegex = /^[A-Za-zÀ-ÖØ-öø-ÿ\s'-]{3,80}$/;
 
+function isValidCameroonMobile(local9: string): boolean {
+  if (!/^6[256789]\d{7}$/.test(local9)) return false;
+  // Rejette les numéros factices à chiffres identiques (ex: 699999999, 677777777)
+  if (/^(\d)\1{8}$/.test(local9) || /^6(\d)\1{7}$/.test(local9)) return false;
+  return true;
+}
+
 export const initiateCheckoutSchema = z.object({
   masterclassId: z.string().min(1, "Masterclass requise"),
   ticketTierId: z.string().min(1, "Veuillez sélectionner un tarif"),
@@ -13,26 +20,32 @@ export const initiateCheckoutSchema = z.object({
       nameRegex,
       "Le nom complet doit contenir uniquement des lettres (sans chiffres ni symboles)."
     )
-    .refine(
-      (val) => val.split(/\s+/).filter(Boolean).length >= 2,
-      "Veuillez indiquer votre Prénom ET votre Nom complet."
-    ),
+    .refine((val) => {
+      const words = val.split(/\s+/).filter((w) => w.length >= 2);
+      return words.length >= 2;
+    }, "Veuillez indiquer votre Prénom ET votre Nom complet (au moins 2 lettres chacun)."),
   buyerEmail: z
     .string()
     .trim()
     .toLowerCase()
-    .email("Veuillez saisir une adresse email valide (ex: nom@gmail.com)."),
+    .regex(
+      /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/,
+      "Veuillez saisir une adresse email valide (ex: nom@gmail.com)."
+    ),
   buyerPhone: z
     .string()
     .trim()
     .refine((val) => {
       const digits = val.replace(/[^\d]/g, "");
       if (digits.startsWith("237")) {
-        const local = digits.slice(3);
-        return /^6\d{8}$/.test(local);
+        return isValidCameroonMobile(digits.slice(3));
       }
-      return digits.length >= 8 && digits.length <= 15;
-    }, "Numéro invalide. Au Cameroun (+237), entrez 9 chiffres commençant par 6."),
+      return (
+        digits.length >= 8 &&
+        digits.length <= 15 &&
+        !/^(\d)\1{7,}$/.test(digits)
+      );
+    }, "Numéro Mobile Money invalide. Au Cameroun (+237), entrez un vrai numéro à 9 chiffres commençant par 65, 67, 68 ou 69."),
   buyerWhatsapp: z.string().trim().min(8).optional(),
   buyerCity: z.string().trim().min(2, "Veuillez sélectionner votre ville."),
   preferredOperator: z
@@ -67,7 +80,10 @@ export const waitlistSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => v.replace(/[^\d]/g, "").length >= 8, "Numéro de téléphone invalide"),
+    .refine(
+      (v) => v.replace(/[^\d]/g, "").length >= 8,
+      "Numéro de téléphone invalide"
+    ),
   whatsapp: z.string().trim().optional(),
   email: z.string().trim().email("Email invalide").optional().or(z.literal("")),
   utmSource: z.string().trim().optional(),
