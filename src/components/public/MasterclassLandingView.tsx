@@ -1,16 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
   Calendar,
+  Camera,
   CheckCircle2,
+  ChevronRight,
   Clock,
+  CreditCard,
   HelpCircle,
   Menu,
+  Sparkles,
   Ticket,
+  UserCheck,
   X,
 } from "lucide-react";
 import {
@@ -73,6 +78,17 @@ export function MasterclassLandingView({ data }: LandingProps) {
   const { speaker, activeMasterclass: mc, pastMasterclasses, depositNumbers } =
     data;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
 
   const minPrice =
     mc && mc.ticketTiers.length > 0
@@ -155,28 +171,201 @@ export function MasterclassLandingView({ data }: LandingProps) {
           </div>
         </div>
 
-        {/* Menu Mobile Propre (Aucun lien Admin) */}
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-t border-purple-100 px-4 py-3 space-y-1 shadow-md">
-            {[
-              { href: "#programme", label: "Programme & Horaires" },
-              { href: "#reserver", label: "Inscription & Dépôt Mobile Money" },
-              { href: "#biographie", label: "Qui est Coach Estelle ?" },
-              { href: "#anciennes-editions", label: "Anciennes Masterclasses" },
-              { href: "#communaute", label: "Groupe WhatsApp & Facebook" },
-            ].map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-700 hover:bg-purple-50 hover:text-[#4c1d95]"
-              >
-                {item.label}
-              </a>
-            ))}
-          </div>
-        )}
+        {/* Tiroir Latéral Natif Style APK (Slide-Over Drawer) */}
       </header>
+
+      {mobileMenuOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu de navigation"
+        >
+          {/* Fond sombre flouté (clic extérieur ferme le tiroir) */}
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm transition-opacity"
+          />
+
+          {/* Panneau Latéral Style Application Native */}
+          <aside className="relative z-10 w-[86vw] max-w-[330px] h-full bg-[#f7f6fb] shadow-2xl rounded-l-3xl flex flex-col overflow-hidden animate-drawer-in">
+            {/* En-tête APK Violet Profond */}
+            <div className="bg-[#4c1d95] text-white px-5 pt-5 pb-5 relative">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={speaker?.avatarUrl || logoSrc}
+                    alt="Coach Estelle"
+                    className="w-12 h-12 rounded-2xl object-cover object-top border-2 border-white/30 shadow shrink-0 bg-white"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold truncate">
+                      Coach Estelle Sidonie
+                    </p>
+                    <p className="text-[11px] text-purple-200 font-medium truncate">
+                      Masterclass PNL • En Ligne
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Fermer le menu"
+                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 active:scale-95 transition"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="mt-3.5 rounded-xl bg-white/10 border border-white/15 px-3 py-2 flex items-center gap-2 text-[11px] font-semibold text-purple-100">
+                <Clock className="w-3.5 h-3.5 text-purple-200 shrink-0" />
+                <span>Ce soir 20h–22h • Demain 10h–12h</span>
+              </div>
+            </div>
+
+            {/* Liste d'Options Style APK avec Icônes, Sous-titres & Chevrons */}
+            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+              <p className="px-2 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+                Navigation
+              </p>
+
+              {[
+                {
+                  href: "#programme",
+                  title: "Programme & Horaires",
+                  sub: "Les 4 modules PNL en direct",
+                  icon: Sparkles,
+                  isLink: false,
+                },
+                {
+                  href: "#reserver",
+                  title: "Inscription & Paiement",
+                  sub: "Orange Money & MTN MoMo",
+                  icon: CreditCard,
+                  isLink: false,
+                },
+                {
+                  href: "/connexion",
+                  title: "Mon Pass & Accès Direct",
+                  sub: "Retrouver mon QR & lien Zoom",
+                  icon: Ticket,
+                  isLink: true,
+                },
+                {
+                  href: "#biographie",
+                  title: "Coach Estelle Sidonie",
+                  sub: "Parcours & expertise PNL",
+                  icon: UserCheck,
+                  isLink: false,
+                },
+                {
+                  href: "#anciennes-editions",
+                  title: "Anciennes Éditions",
+                  sub: "Photos réelles & témoignages",
+                  icon: Camera,
+                  isLink: false,
+                },
+                {
+                  href: "#faq",
+                  title: "Questions fréquentes",
+                  sub: "Aide & infos pratiques",
+                  icon: HelpCircle,
+                  isLink: false,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                const rowClass =
+                  "group flex items-center gap-3.5 rounded-2xl bg-white border border-purple-100/90 px-3.5 py-3 shadow-sm active:scale-[0.98] active:bg-purple-50 transition-all";
+                const content = (
+                  <>
+                    <div className="w-10 h-10 rounded-xl bg-purple-100/80 text-[#4c1d95] flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-sm font-extrabold text-slate-900 leading-tight">
+                        {item.title}
+                      </span>
+                      <span className="block text-[11px] text-slate-500 mt-0.5 truncate">
+                        {item.sub}
+                      </span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-purple-300 group-hover:text-[#5b21b6] shrink-0" />
+                  </>
+                );
+
+                return item.isLink ? (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={rowClass}
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={rowClass}
+                  >
+                    {content}
+                  </a>
+                );
+              })}
+            </div>
+
+            {/* Pied du Tiroir : Communauté & CTA Réserver */}
+            <div className="p-4 bg-white border-t border-purple-100 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                {mc?.whatsappGroupUrl && (
+                  <a
+                    href={mc.whatsappGroupUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 py-2.5 px-2 text-xs font-extrabold text-emerald-800 active:scale-95 transition"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/uploads/brands/whatsapp.png"
+                      alt="WhatsApp"
+                      className="w-4 h-4 rounded"
+                    />
+                    WhatsApp
+                  </a>
+                )}
+                <a
+                  href={FACEBOOK_PAGE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 rounded-xl bg-blue-50 border border-blue-200 py-2.5 px-2 text-xs font-extrabold text-blue-800 active:scale-95 transition"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/uploads/brands/facebook.png"
+                    alt="Facebook"
+                    className="w-4 h-4 rounded-full"
+                  />
+                  Facebook
+                </a>
+              </div>
+
+              {mc && (
+                <a
+                  href="#reserver"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#5b21b6] active:bg-[#4c1d95] text-white font-extrabold py-3.5 text-xs shadow-md transition"
+                >
+                  Réserver ma place ({formatMoney(minPrice, mc.currency)})
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
 
       <main className="flex-1 w-full">
         {mc ? (
